@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertTenure, parseNumber, validateAmount, validateRate, validateTenure } from './validation';
-import { describeMonths, formatRupees, toLakhCrore } from './format';
+import { formatIndianNumber, formatRupees, toLakhCrore } from './format';
 
 const error = (message: string | RegExp) => ({ ok: false, error: expect.stringMatching(message) });
 
@@ -101,13 +101,14 @@ describe('formatting', () => {
 
   it('describes amounts in lakh and crore', () => {
     expect(toLakhCrore(50_000)).toBeNull();
-    expect(toLakhCrore(2_50_000)).toBe('2.5 lakh');
-    expect(toLakhCrore(1_20_00_000)).toBe('1.2 crore');
+    expect(toLakhCrore(2_50_000)).toBe('2.5 Lakh');
+    expect(toLakhCrore(1_20_00_000)).toBe('1.2 Crore');
   });
 
-  it('describes months as years and months', () => {
-    expect(describeMonths(30)).toBe('2 yrs 6 mos');
-    expect(describeMonths(12)).toBe('1 yr');
-    expect(describeMonths(1)).toBe('1 mo');
+  it('groups plain numbers the Indian way', () => {
+    expect(formatIndianNumber(500000)).toBe('5,00,000');
+    expect(formatIndianNumber(1200)).toBe('1,200');
+    expect(formatIndianNumber(5000.5)).toBe('5,000.5');
   });
+
 });

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
-import { calculateEmi, yearlySchedule } from '../lib/emi';
-import { describeMonths, formatRupees, toLakhCrore } from '../lib/format';
+import { calculateEmi } from '../lib/emi';
+import { formatIndianNumber, formatRupees, toLakhCrore } from '../lib/format';
 import {
   LIMITS,
   convertTenure,
@@ -22,8 +22,16 @@ const FIELD_LABELS: Record<Field, string> = {
   tenure: 'tenure',
 };
 
-const DEFAULT_VALUES: Record<Field, string> = { amount: '500000', rate: '8.5', tenure: '5' };
+const DEFAULT_VALUES: Record<Field, string> = { amount: '', rate: '', tenure: '1' };
 const NOT_TOUCHED: Record<Field, boolean> = { amount: false, rate: false, tenure: false };
+
+const HINTS: Record<Field, string> = {
+  amount: `Min ${formatRupees(LIMITS.amount.min)} • Max ₹${toLakhCrore(LIMITS.amount.max)}`,
+  rate: `${LIMITS.rate.min}% – ${LIMITS.rate.max}%`,
+  tenure: `1 month – ${LIMITS.tenureMonths.max / 12} years`,
+};
+
+const UNIT_LABELS: Record<TenureUnit, string> = { years: 'Years', months: 'Months' };
 
 export function EmiCalculator() {
   const uid = useId();
@@ -37,16 +45,11 @@ export function EmiCalculator() {
     tenure: validateTenure(values.tenure, unit),
   };
 
-  // Calculate only when every input is valid; never show a stale or partial result.
-  // This is cheap (at most 360 loop iterations), so it simply runs on each render.
+  // Calculate only when every input is valid; otherwise show zeros, never a stale result.
   const { amount, rate, tenure } = checks;
   const result =
     amount.ok && rate.ok && tenure.ok
-      ? {
-          principal: amount.value,
-          ...calculateEmi(amount.value, rate.value, tenure.value),
-          schedule: yearlySchedule(amount.value, rate.value, tenure.value),
-        }
+      ? { principal: amount.value, ...calculateEmi(amount.value, rate.value, tenure.value) }
       : null;
 
   // Range errors wait until the user leaves the field, so "5" isn't flagged as too small
@@ -60,7 +63,17 @@ export function EmiCalculator() {
   }
 
   const update = (field: Field) => (value: string) => setValues((prev) => ({ ...prev, [field]: value }));
-  const markTouched = (field: Field) => () => setTouched((prev) => ({ ...prev, [field]: true }));
+
+  const leave = (field: Field) => () => {
+    setTouched((prev) => ({ ...prev, [field]: true }));
+    // Show long amounts with Indian grouping ("5,00,000") once the user is done typing.
+    if (field === 'amount') {
+      setValues((prev) => {
+        const check = validateAmount(prev.amount);
+        return check.ok ? { ...prev, amount: formatIndianNumber(check.value) } : prev;
+      });
+    }
+  };
 
   function changeUnit(next: TenureUnit) {
     setValues((prev) => ({ ...prev, tenure: convertTenure(prev.tenure, unit, next) }));
@@ -72,52 +85,49 @@ export function EmiCalculator() {
   return (
     <div className="emi">
       {/* No submit button: results update live as the user types. */}
-      <form className="emi__form" aria-labelledby={`${uid}-form-title`}>
-        <h2 id={`${uid}-form-title`} className="emi__heading">
-          Loan details
+      <form className="emi__panel emi__panel--form" aria-labelledby={`${uid}-form-title`}>
+        <h2 id={`${uid}-form-title`} className="emi__title">
+          Loan Details
         </h2>
 
         <NumberField
           id={`${uid}-amount`}
-          label="Loan amount"
+          label="Loan Amount (₹)"
           prefix="₹"
+          placeholder="Enter amount"
+          hint={HINTS.amount}
           value={values.amount}
           onChange={update('amount')}
-          onBlur={markTouched('amount')}
+          onBlur={leave('amount')}
           error={errorFor('amount')}
-          hint={
-            amount.ok
-              ? [formatRupees(amount.value), toLakhCrore(amount.value)].filter(Boolean).join(' · ')
-              : `${formatRupees(LIMITS.amount.min)} to ${formatRupees(LIMITS.amount.max)}`
-          }
         />
 
         <NumberField
           id={`${uid}-rate`}
-          label="Interest rate"
-          suffix={<span className="field__affix" aria-hidden="true">% p.a.</span>}
+          label="Annual Interest Rate (%)"
+          placeholder="Enter rate"
+          hint={HINTS.rate}
           value={values.rate}
           onChange={update('rate')}
-          onBlur={markTouched('rate')}
+          onBlur={leave('rate')}
           error={errorFor('rate')}
-          hint={`Yearly rate, ${LIMITS.rate.min}% to ${LIMITS.rate.max}%`}
         />
 
         <NumberField
           id={`${uid}-tenure`}
-          label="Loan tenure"
+          label="Loan Tenure"
+          placeholder={unit === 'years' ? 'Enter years' : 'Enter months'}
+          hint={HINTS.tenure}
           value={values.tenure}
           onChange={update('tenure')}
-          onBlur={markTouched('tenure')}
+          onBlur={leave('tenure')}
           error={errorFor('tenure')}
-          hint={
-            tenure.ok
-              ? unit === 'years'
-                ? `${tenure.value} ${tenure.value === 1 ? 'month' : 'months'}`
-                : describeMonths(tenure.value)
-              : 'Up to 30 years'
-          }
           suffix={
+            <span className="field__badge" aria-hidden="true">
+              {UNIT_LABELS[unit]}
+            </span>
+          }
+          headerExtra={
             <div className="unit-toggle" role="radiogroup" aria-label="Tenure unit">
               {(['years', 'months'] as const).map((option) => (
                 <label key={option} className="unit-toggle__option">
@@ -128,7 +138,7 @@ export function EmiCalculator() {
                     checked={unit === option}
                     onChange={() => changeUnit(option)}
                   />
-                  <span>{option === 'years' ? 'Years' : 'Months'}</span>
+                  <span>{UNIT_LABELS[option]}</span>
                 </label>
               ))}
             </div>
@@ -136,93 +146,99 @@ export function EmiCalculator() {
         />
       </form>
 
-      <section className="emi__results" aria-labelledby={`${uid}-results-title`}>
-        <h2 id={`${uid}-results-title`} className="emi__heading">
+      <section className="emi__panel emi__panel--result" aria-labelledby={`${uid}-result-title`}>
+        <h2 id={`${uid}-result-title`} className="emi__title">
           Your EMI
         </h2>
 
-        {result ? (
-          <>
-            <div aria-live="polite">
-              <p className="emi__label">Monthly EMI</p>
-              <p className="emi__amount" data-testid="emi">
-                {formatRupees(result.emi)}
-              </p>
+        <p className="emi__amount" data-testid="emi">
+          {formatRupees(result?.emi ?? 0)}
+        </p>
+        <p className="emi__amount-label">Monthly EMI</p>
+        <p className="emi__sr-only" role="status">
+          {result
+            ? `Monthly EMI is ${formatRupees(result.emi)}.`
+            : `Check the ${listFields(invalidFields.map((field) => FIELD_LABELS[field]))} to see your EMI.`}
+        </p>
 
-              <dl className="emi__stats">
-                <div>
-                  <dt>Principal amount</dt>
-                  <dd>{formatRupees(result.principal)}</dd>
-                </div>
-                <div>
-                  <dt>Total interest</dt>
-                  <dd data-testid="total-interest">{formatRupees(result.totalInterest)}</dd>
-                </div>
-                <div className="emi__stats-total">
-                  <dt>Total amount payable</dt>
-                  <dd data-testid="total-payment">{formatRupees(result.totalPayment)}</dd>
-                </div>
-              </dl>
-            </div>
+        <dl className="stats">
+          <div className="stats__item">
+            <dt>Principal Amount</dt>
+            <dd>{formatRupees(result?.principal ?? 0)}</dd>
+          </div>
+          <div className="stats__item">
+            <dt>Total Interest</dt>
+            <dd data-testid="total-interest">{formatRupees(result?.totalInterest ?? 0)}</dd>
+          </div>
+          <div className="stats__item">
+            <dt>Total Amount Payable</dt>
+            <dd data-testid="total-payment">{formatRupees(result?.totalPayment ?? 0)}</dd>
+          </div>
+        </dl>
 
-            <SplitBar principal={result.principal} interest={result.totalInterest} />
+        <Breakdown principal={result?.principal ?? 0} interest={result?.totalInterest ?? 0} />
 
-            <details className="schedule">
-              <summary>Year-by-year breakdown</summary>
-              <div className="schedule__scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Year</th>
-                      <th scope="col">Principal</th>
-                      <th scope="col">Interest</th>
-                      <th scope="col">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {result.schedule.map((row) => (
-                      <tr key={row.year}>
-                        <th scope="row">{row.year}</th>
-                        <td>{formatRupees(row.principalPaid)}</td>
-                        <td>{formatRupees(row.interestPaid)}</td>
-                        <td>{formatRupees(row.closingBalance)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-          </>
-        ) : (
-          <p className="emi__empty" role="status">
-            Check the {listFields(invalidFields.map((field) => FIELD_LABELS[field]))} to see your EMI.
-          </p>
-        )}
+        <p className="emi__note">
+          <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="10" cy="10" r="10" fill="currentColor" />
+            <path d="M10 9v5" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <circle cx="10" cy="5.8" r="1.2" fill="#fff" />
+          </svg>
+          Results are estimates. Actual EMI may vary based on lender terms.
+        </p>
       </section>
     </div>
   );
 }
 
-function SplitBar({ principal, interest }: { principal: number; interest: number }) {
-  const principalShare = Math.round((principal / (principal + interest)) * 100);
-  const interestShare = 100 - principalShare;
+const RADIUS = 52;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+
+/** Donut chart and legend showing how the total payable splits into principal and interest. */
+function Breakdown({ principal, interest }: { principal: number; interest: number }) {
+  const total = principal + interest;
+  const principalPct = total > 0 ? Math.round((principal / total) * 100) : null;
+  const interestPct = principalPct === null ? null : 100 - principalPct;
+  const show = (pct: number | null) => (pct === null ? '—' : `${pct}%`);
 
   return (
-    <div className="split">
-      <div
-        className="split__bar"
+    <div className="breakdown">
+      <svg
+        className="donut"
+        viewBox="0 0 120 120"
         role="img"
-        aria-label={`Principal is ${principalShare}% and interest is ${interestShare}% of the total amount payable`}
+        aria-label={
+          principalPct === null
+            ? 'No breakdown yet'
+            : `Principal ${principalPct}% and interest ${interestPct}% of the total amount payable`
+        }
       >
-        <span className="split__principal" style={{ width: `${principalShare}%` }} />
-        <span className="split__interest" style={{ width: `${interestShare}%` }} />
-      </div>
-      <ul className="split__legend" aria-hidden="true">
+        <circle className={principalPct === null ? 'donut__track' : 'donut__interest'} cx="60" cy="60" r={RADIUS} />
+        {principalPct !== null && (
+          <circle
+            className="donut__principal"
+            cx="60"
+            cy="60"
+            r={RADIUS}
+            strokeDasharray={`${(principal / total) * CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+            transform="rotate(-90 60 60)"
+          />
+        )}
+        <text className="donut__label" x="60" y="60" textAnchor="middle" dominantBaseline="central">
+          {show(principalPct)}
+        </text>
+      </svg>
+
+      <ul className="legend">
         <li>
-          <span className="split__dot split__dot--principal" /> Principal {principalShare}%
+          <span className="legend__dot legend__dot--principal" aria-hidden="true" />
+          Principal
+          <span className="legend__value">{show(principalPct)}</span>
         </li>
         <li>
-          <span className="split__dot split__dot--interest" /> Interest {interestShare}%
+          <span className="legend__dot legend__dot--interest" aria-hidden="true" />
+          Interest
+          <span className="legend__value">{show(interestPct)}</span>
         </li>
       </ul>
     </div>

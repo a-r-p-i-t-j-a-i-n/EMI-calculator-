@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateEmi, yearlySchedule } from './emi';
+import { calculateEmi } from './emi';
 
 describe('calculateEmi', () => {
   // Reference values checked against the textbook formula and published bank calculators.
@@ -40,30 +40,5 @@ describe('calculateEmi', () => {
     ['NaN', Number.NaN, 10, 12],
   ])('rejects %s', (_label, principal, rate, months) => {
     expect(() => calculateEmi(principal, rate, months)).toThrow(RangeError);
-  });
-});
-
-describe('yearlySchedule', () => {
-  it('has one row per year, with a partial last year', () => {
-    expect(yearlySchedule(1_00_000, 10, 60)).toHaveLength(5);
-    expect(yearlySchedule(1_00_000, 10, 30)).toHaveLength(3);
-  });
-
-  it('repays the full principal, charges the full interest and ends at zero', () => {
-    const principal = 25_00_000;
-    const rows = yearlySchedule(principal, 9.25, 240);
-    const { totalInterest } = calculateEmi(principal, 9.25, 240);
-
-    const principalPaid = rows.reduce((sum, row) => sum + row.principalPaid, 0);
-    const interestPaid = rows.reduce((sum, row) => sum + row.interestPaid, 0);
-
-    expect(principalPaid).toBeCloseTo(principal, 4);
-    expect(interestPaid).toBeCloseTo(totalInterest, 4);
-    expect(rows.at(-1)?.closingBalance).toBe(0);
-  });
-
-  it('reduces the balance every year', () => {
-    const balances = yearlySchedule(10_00_000, 8, 120).map((row) => row.closingBalance);
-    balances.slice(1).forEach((balance, i) => expect(balance).toBeLessThan(balances[i]));
   });
 });

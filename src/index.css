@@ -7,36 +7,97 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(180deg, #eef1f8 0%, #f8f9fc 100%);
-  color: #0f172a;
+  background: #f5f8ff;
+  color: #1e293b;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
+/* Soft decorative circles in the corners. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+body::before {
+  top: -140px;
+  left: -120px;
+  width: 360px;
+  height: 360px;
+  background: rgb(37 99 235 / 0.06);
+}
+
+body::after {
+  right: -140px;
+  bottom: -160px;
+  width: 420px;
+  height: 420px;
+  background: rgb(37 99 235 / 0.07);
+}
+
 .page {
-  max-width: 900px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 48px 16px;
+  padding: 48px 24px 64px;
 }
 
 .page__header {
-  margin-bottom: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: 40px;
+}
+
+.page__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+  box-shadow: 0 12px 28px -10px rgb(37 99 235 / 0.6);
 }
 
 .page__header h1 {
-  margin: 0 0 6px;
-  font-size: clamp(1.7rem, 4vw, 2.2rem);
-  letter-spacing: -0.02em;
-}
-
-.page__header p,
-.page__note {
   margin: 0;
-  color: #5b6577;
+  font-size: clamp(1.6rem, 4.5vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #0b1f4d;
 }
 
-.page__note {
-  margin-top: 20px;
-  font-size: 0.85rem;
+.page__header p {
+  margin: 6px 0 0;
+  font-size: clamp(0.95rem, 1.8vw, 1.15rem);
+  color: #475569;
+}
+
+@media (max-width: 520px) {
+  .page {
+    padding: 28px 16px 40px;
+  }
+
+  .page__header {
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .page__icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+  }
+
+  .page__icon svg {
+    width: 28px;
+    height: 28px;
+  }
 }

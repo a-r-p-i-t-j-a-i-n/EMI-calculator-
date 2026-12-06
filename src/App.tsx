@@ -4,14 +4,21 @@ export default function App() {
   return (
     <main className="page">
       <header className="page__header">
-        <h1>Loan EMI Calculator</h1>
-        <p>See your monthly instalment and how much interest you'll pay over the loan.</p>
+        <div className="page__icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none">
+            <rect x="4.5" y="2" width="15" height="20" rx="3" stroke="#fff" strokeWidth="1.8" />
+            <rect x="7.5" y="5" width="9" height="4" rx="1" fill="#fff" />
+            {[12.5, 16.5].map((y) =>
+              [8.75, 12, 15.25].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.2" fill="#fff" />),
+            )}
+          </svg>
+        </div>
+        <div>
+          <h1>Loan EMI Calculator</h1>
+          <p>Calculate your monthly EMI and plan your loan better</p>
+        </div>
       </header>
       <EmiCalculator />
-      <p className="page__note">
-        Figures are estimates using the standard reducing-balance EMI formula. Your lender's numbers may differ
-        slightly because of rounding, fees or processing charges.
-      </p>
     </main>
   );
 }

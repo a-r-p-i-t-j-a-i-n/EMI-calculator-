@@ -6,11 +6,15 @@ interface NumberFieldProps {
   value: string;
   onChange: (value: string) => void;
   onBlur: () => void;
-  /** Shown instead of the hint when present. */
+  placeholder?: string;
+  /** Helper text under the input (e.g. the allowed range). Replaced by the error when there is one. */
+  hint?: string;
   error?: string;
-  hint?: ReactNode;
-  prefix?: ReactNode;
+  prefix?: string;
+  /** Rendered inside the input's right edge, e.g. a unit badge. */
   suffix?: ReactNode;
+  /** Rendered on the right of the label row, e.g. a unit toggle. */
+  headerExtra?: ReactNode;
 }
 
 /**
@@ -20,31 +24,41 @@ interface NumberFieldProps {
  * reporting "" for anything it can't parse), so our own validation sees exactly
  * what the user typed.
  */
-export function NumberField({ id, label, value, onChange, onBlur, error, hint, prefix, suffix }: NumberFieldProps) {
+export function NumberField(props: NumberFieldProps) {
+  const { id, label, value, onChange, onBlur, placeholder, hint, error, prefix, suffix, headerExtra } = props;
   const messageId = `${id}-message`;
-  const hasMessage = Boolean(error || hint);
 
   return (
     <div className="field">
-      <label className="field__label" htmlFor={id}>
-        {label}
-      </label>
+      <div className="field__header">
+        <label className="field__label" htmlFor={id}>
+          {label}
+        </label>
+        {headerExtra}
+      </div>
+
       <div className={`field__control${error ? ' field__control--invalid' : ''}`}>
-        {prefix && <span className="field__affix" aria-hidden="true">{prefix}</span>}
+        {prefix && (
+          <span className="field__prefix" aria-hidden="true">
+            {prefix}
+          </span>
+        )}
         <input
           id={id}
           className="field__input"
           type="text"
           inputMode="decimal"
           autoComplete="off"
+          placeholder={placeholder}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
           aria-invalid={Boolean(error)}
-          aria-describedby={hasMessage ? messageId : undefined}
+          aria-describedby={error || hint ? messageId : undefined}
         />
         {suffix}
       </div>
+
       {error ? (
         <p id={messageId} className="field__error" role="alert">
           {error}
